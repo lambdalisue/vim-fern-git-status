@@ -25,7 +25,7 @@ function! fern_git_status#process#status(root, token, options) abort
         \}, a:options,
         \)
   let args = [
-        \ 'git', '-C', a:root, 'status', '--porcelain',
+        \ 'git', '--no-optional-locks', '-C', a:root, 'status', '--porcelain',
         \ options.include_ignored
         \   ? options.include_untracked
         \     ? '--ignored=matching'
