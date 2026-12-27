@@ -1,5 +1,6 @@
 let s:CancellationToken = vital#fern#import('Async.CancellationToken')
 let s:PROCESSING_VARNAME = 'fern_git_status_processing'
+let s:HOOK_COUNT_VARNAME = 'fern_git_status_hook_count'
 
 function! fern_git_status#init() abort
   if exists('s:ready')
@@ -34,8 +35,12 @@ endfunction
 
 function! s:on_redraw(helper) abort
   let bufnr = a:helper.bufnr
-  let processing = getbufvar(bufnr, s:PROCESSING_VARNAME, 0)
-  if a:helper.fern.scheme !=# 'file' || processing
+  if a:helper.fern.scheme !=# 'file'
+    return
+  endif
+  if getbufvar(bufnr, s:PROCESSING_VARNAME, 0)
+    let emitted = getbufvar(bufnr, s:HOOK_COUNT_VARNAME, 0)
+    call setbufvar(bufnr, s:HOOK_COUNT_VARNAME, emitted + 1)
     return
   endif
   let options = {
@@ -66,7 +71,20 @@ function! s:redraw(helper) abort
   let bufnr = a:helper.bufnr
   call setbufvar(bufnr, s:PROCESSING_VARNAME, 1)
   return a:helper.async.redraw()
-        \.then({ -> setbufvar(bufnr, s:PROCESSING_VARNAME, 0)})
+        \.finally({ -> s:finish_redraw(a:helper) })
+endfunction
+
+function! s:finish_redraw(helper) abort
+  let bufnr = a:helper.bufnr
+  let emitted = getbufvar(bufnr, s:HOOK_COUNT_VARNAME, 0)
+  call setbufvar(bufnr, s:PROCESSING_VARNAME, 0)
+  call setbufvar(bufnr, s:HOOK_COUNT_VARNAME, 0)
+  " NOTE:
+  " The redraw of this plugin emits 'viewer:redraw' once. Any more than that
+  " came from someone else and was ignored, so its status is still unknown.
+  if emitted > 1
+    call s:on_redraw(a:helper)
+  endif
 endfunction
 
 function! s:handle_error(err) abort

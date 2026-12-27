@@ -25,7 +25,7 @@ function! fern_git_status#process#status(root, token, options) abort
         \}, a:options,
         \)
   let args = [
-        \ 'git', '-C', a:root, 'status', '--porcelain',
+        \ 'git', '--no-optional-locks', '-C', a:root, 'status', '--porcelain',
         \ options.include_ignored
         \   ? options.include_untracked
         \     ? '--ignored=matching'
@@ -41,7 +41,7 @@ function! fern_git_status#process#status(root, token, options) abort
 
   let Profile = fern#profile#start('fern_git_status#process#status')
   return s:Process.start(args, {
-        \ 'toekn': a:token,
+        \ 'token': a:token,
         \ 'reject_on_failure': v:true,
         \})
         \.catch({e -> s:Promise.reject(s:normalize_error(e)) })
