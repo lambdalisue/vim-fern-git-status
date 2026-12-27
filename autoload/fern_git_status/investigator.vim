@@ -13,13 +13,15 @@ function! fern_git_status#investigator#investigate(helper, options) abort
         \}, a:options,
         \)
   let toplevel = s:get_toplevel(a:helper)
-  let status = s:get_status(a:helper, options)
+  let token = s:renew_token(a:helper)
+  let status = s:get_status(a:helper, token, options)
   if options.include_directories
     let status = status.then(funcref('s:complete_directories', [options]))
   endif
   return s:Promise.all([toplevel, status])
         \.then({ v -> call('s:prepend_toplevel', v) })
         \.then({ v -> s:dict_from_entries(v) })
+        \.then({ v -> s:reject_on_cancelled(token, v) })
 endfunction
 
 function! s:get_toplevel(helper) abort
@@ -37,28 +39,37 @@ function! s:get_toplevel(helper) abort
   return p
 endfunction
 
-function! s:get_status(helper, options) abort
-  let options = extend({
-        \ 'include_ignored': 0,
-        \ 'include_untracked': 0,
-        \ 'include_submodules': 0,
-        \}, a:options,
-        \)
+function! s:renew_token(helper) abort
   " Cancel previous processs and save token source
   let bufnr = a:helper.bufnr
   let source = getbufvar(bufnr, s:GET_STATUS_SOURCE_VARNAME, { 'cancel': { -> 0 } })
   call source.cancel()
   let source = s:CancellationTokenSource.new()
   call setbufvar(bufnr, s:GET_STATUS_SOURCE_VARNAME, source)
+  return source.token
+endfunction
+
+function! s:get_status(helper, token, options) abort
+  let options = extend({
+        \ 'include_ignored': 0,
+        \ 'include_untracked': 0,
+        \ 'include_submodules': 0,
+        \}, a:options,
+        \)
   " Return a process to get git status
   let root = a:helper.fern.root._path
-  let token = source.token
-  return fern_git_status#process#status(root, token, {
+  return fern_git_status#process#status(root, a:token, {
         \ 'paths': ['.'],
         \ 'include_ignored': options.include_ignored,
         \ 'include_untracked': options.include_untracked,
         \ 'include_submodules': options.include_submodules,
         \})
+endfunction
+
+function! s:reject_on_cancelled(token, value) abort
+  return a:token.cancellation_requested()
+        \ ? s:Promise.reject(s:CancellationToken.CancelledError)
+        \ : a:value
 endfunction
 
 function! s:prepend_toplevel(toplevel, statuses) abort

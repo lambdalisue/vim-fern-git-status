@@ -41,7 +41,7 @@ function! fern_git_status#process#status(root, token, options) abort
 
   let Profile = fern#profile#start('fern_git_status#process#status')
   return s:Process.start(args, {
-        \ 'toekn': a:token,
+        \ 'token': a:token,
         \ 'reject_on_failure': v:true,
         \})
         \.catch({e -> s:Promise.reject(s:normalize_error(e)) })
